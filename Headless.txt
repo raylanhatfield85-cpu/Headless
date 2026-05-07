@@ -1,0 +1,102 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+
+-- This is our "secret handshake". It's a very subtle, non-intrusive change
+-- to the player's character that other scripts can detect.
+local SCRIPT_IDENTIFIER = "HeadlessDuels_Active_12345" -- Unique string
+
+-- Function to apply the identifier to your character
+local function applyIdentifier(character)
+    -- We'll use a hidden StringValue inside the character's Humanoid.
+    -- It's not visible and less likely to be detected than a Part or GUI.
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+
+    -- Remove old identifier if it exists
+    local oldIdentifier = humanoid:FindFirstChild(SCRIPT_IDENTIFIER)
+    if oldIdentifier then
+        oldIdentifier:Destroy()
+    end
+
+    -- Create the new identifier
+    local identifier = Instance.new("StringValue")
+    identifier.Name = SCRIPT_IDENTIFIER
+    identifier.Value = "true"
+    identifier.Parent = humanoid
+end
+
+-- Function to create the visible BillboardGui
+local function createHeadlessDuelsGui(character)
+    local head = character:FindFirstChild("Head")
+    if not head then return end
+    
+    -- Remove existing if any
+    if head:FindFirstChild("HeadlessDuelsGui") then
+        head.HeadlessDuelsGui:Destroy()
+    end
+    
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "HeadlessDuelsGui"
+    billboard.Size = UDim2.new(0, 200, 0, 40)
+    billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = head
+    
+    local textLabel = Instance.new("TextLabel")
+    textLabel.Size = UDim2.new(1, 0, 1, 0)
+    textLabel.BackgroundTransparency = 1
+    textLabel.Text = "HEADLESS DUELS"
+    textLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
+    textLabel.TextStrokeTransparency = 0
+    textLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    textLabel.Font = Enum.Font.GothamBold
+    textLabel.TextScaled = true
+    textLabel.Parent = billboard
+end
+
+-- Function to check all players for the identifier
+local function checkAllPlayers()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid:FindFirstChild(SCRIPT_IDENTIFIER) then
+                -- This player has the script!
+                createHeadlessDuelsGui(player.Character)
+            end
+        end
+    end
+end
+
+-- Apply identifier to your current character
+if LocalPlayer.Character then
+    applyIdentifier(LocalPlayer.Character)
+    createHeadlessDuelsGui(LocalPlayer.Character)
+end
+
+-- Apply identifier and GUI when your character respawns
+LocalPlayer.CharacterAdded:Connect(function(char)
+    task.wait(1) -- Wait for Humanoid to load
+    applyIdentifier(char)
+    createHeadlessDuelsGui(char)
+end)
+
+-- Main loop to constantly check other players
+task.spawn(function()
+    while task.wait(2) do -- Check every 2 seconds
+        checkAllPlayers()
+    end
+end)
+
+-- Also check when new players join or their characters load
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function(char)
+        task.wait(1.5) -- Wait for everything to load
+        local humanoid = char:FindFirstChildOfClass("Humanoid")
+        if humanoid and humanoid:FindFirstChild(SCRIPT_IDENTIFIER) then
+            createHeadlessDuelsGui(char)
+        end
+    end)
+end)
+
+print("Headless Duels script executed! It will show above other players who also run this script.")
